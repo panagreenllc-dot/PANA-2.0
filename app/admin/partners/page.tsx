@@ -4,11 +4,11 @@ import AdminNotice from "@/components/AdminNotice";
 import PartnerForm from "@/components/PartnerForm";
 import { formatDateTime } from "@/lib/datetime";
 import { CAN_OFFER, label, OFFER_TYPES, PARTNER_KINDS } from "@/lib/partners";
-import { adminInquiries, adminPartners, pendingOffers, sweep } from "@/lib/partners-repo";
+import { adminInquiries, adminPartners, newInquiryCount, pendingOffers, sweep } from "@/lib/partners-repo";
 import { partnersWithChanges } from "@/lib/partner-portal-repo";
 import * as R from "@/lib/requests-repo";
 import { formatDateTime as fmtDT } from "@/lib/datetime";
-import { convertInquiryAction, createPartnerAction, inquiryStatusAction, publishOfferAction, sendBackOfferAction } from "./actions";
+import { convertInquiryAction, createPartnerAction, inquiryStatusAction, markAllNewSpamAction, publishOfferAction, sendBackOfferAction } from "./actions";
 import Subnav from "./Subnav";
 
 const NOTICES: Record<string, string> = {
@@ -17,19 +17,20 @@ const NOTICES: Record<string, string> = {
 };
 const btn = "rounded-lg border px-3 py-1.5 text-xs font-semibold";
 
-export default async function AdminPartnersPage({ searchParams }: { searchParams: Promise<{ error?: string; notice?: string; show?: string }> }) {
+export default async function AdminPartnersPage({ searchParams }: { searchParams: Promise<{ error?: string; notice?: string; show?: string; confirm?: string; n?: string }> }) {
   await requireAdmin();
-  const { error, notice, show } = await searchParams;
+  const { error, notice, show, confirm, n } = await searchParams;
   await sweep();
   const filter = ["converted", "declined", "spam"].includes(show ?? "") ? show! : "open";
   const [inquiries, partners, offers, changes, offerRequests] = await Promise.all([adminInquiries(filter), adminPartners(), pendingOffers(),
     partnersWithChanges().catch(() => []), R.expireAll().then(() => R.adminOfferRequests()).catch(() => [])]);
+  const newCount = filter === "open" ? await newInquiryCount().catch(() => 0) : 0;
   const waiting = offerRequests.filter((r) => r.status === "pending");
   return (
     <section className="space-y-12">
       <Subnav active="inbox" />
       <AdminNotice error={error} />
-      {notice && NOTICES[notice] && <p className="rounded-xl border border-green-500/30 bg-green-500/10 px-4 py-3 text-sm text-green-200" role="status">{NOTICES[notice]}</p>}
+      {notice && NOTICES[notice] && <p className="rounded-xl border border-green-500/30 bg-green-500/10 px-4 py-3 text-sm text-green-200" role="status">{notice === "inquiry-bulk-spam" && Number(n) >= 0 ? `${Number(n)} inquiries marked as spam.` : NOTICES[notice]}</p>}
 
       <div>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -40,6 +41,16 @@ export default async function AdminPartnersPage({ searchParams }: { searchParams
             ))}
           </div>
         </div>
+        {filter === "open" && newCount > 0 && (confirm === "spam-all" ? (
+          <form action={markAllNewSpamAction} className="mb-4 space-y-3 rounded-2xl border border-red-500/40 bg-red-500/10 p-4">
+            <p className="text-sm text-red-200">This will mark all <strong>{newCount}</strong> inquiries that are still <strong>new</strong> as spam, including any real ones. Contacted inquiries are not touched. You can move any back from the Spam tab.</p>
+            <input type="hidden" name="expected" value={newCount} /><input type="hidden" name="confirm" value="yes" />
+            <div className="flex gap-2"><button className={`${btn} border-red-500/50 bg-red-500 text-white`}>Yes, mark {newCount} as spam</button>
+              <Link href="/admin/partners" className={`${btn} border-white/20 text-gray-300`}>Cancel</Link></div>
+          </form>
+        ) : (
+          <p className="mb-4"><Link href="/admin/partners?confirm=spam-all" className={`${btn} border-red-500/40 text-red-300`}>Mark all {newCount} new as spam…</Link></p>
+        ))}
         <p className="mb-4 text-xs text-gray-500">From the public /support form. Contact details are visible to admins only. Declined and spam inquiries are deleted after 12 months.</p>
         {inquiries.length === 0 ? <p className="rounded-2xl border border-dashed border-white/15 p-6 text-gray-400">Nothing here.</p> : (
           <ul className="space-y-4">
@@ -55,6 +66,10 @@ export default async function AdminPartnersPage({ searchParams }: { searchParams
                 {i.message && <p className="mt-2 whitespace-pre-line text-sm text-gray-300">&ldquo;{i.message}&rdquo;</p>}
                 {i.partner_id && <p className="mt-2 text-sm"><Link href={`/admin/partners/${i.partner_id}`} className="text-green-300 underline">Partner: {i.partner_name}</Link></p>}
                 {i.admin_note && <p className="mt-2 text-xs text-gray-400">Note: {i.admin_note}</p>}
+                {i.status === "spam" && (
+                  <div className="mt-3"><form action={inquiryStatusAction}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="status" value="new" />
+                    <button className={`${btn} border-white/20 text-gray-300`}>Not spam: move back to new</button></form></div>
+                )}
                 {["new", "contacted"].includes(i.status) && (
                   <div className="mt-3 flex flex-wrap gap-2">
                     <form action={convertInquiryAction}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="org_name" value={i.org_name} />

@@ -57,6 +57,28 @@ export const INSERT_INQUIRY_SQL = `
   INSERT INTO partner_inquiries (org_name, contact_name, contact_email, kind, can_offer, message)
   VALUES ($1, $2, $3, $4, $5::text[], $6) RETURNING id::text AS id`;
 
+/** Auto-filtered junk: stored as spam with a reason note, never emailed. $1 org, $2 name, $3 email, $4 kind, $5 can_offer, $6 message, $7 note */
+export const INSERT_SPAM_INQUIRY_SQL = `
+  INSERT INTO partner_inquiries (org_name, contact_name, contact_email, kind, can_offer, message, status, admin_note, handled_by, handled_at)
+  VALUES ($1, $2, $3, $4, $5::text[], $6, 'spam', $7, 'auto', now()) RETURNING id::text AS id`;
+
+/** Durable spam counters from existing rows (no new table). $1 contact email (lowercase). */
+export const INQUIRY_STATS_SQL = `
+  SELECT count(*) FILTER (WHERE contact_email = $1 AND created_at > now() - interval '24 hours')::int AS same_email_24h,
+         count(*) FILTER (WHERE contact_email = $1 AND created_at > now() - interval '30 days')::int AS same_email_30d,
+         count(*) FILTER (WHERE contact_email = $1 AND status = 'spam')::int AS spam_for_email,
+         count(*) FILTER (WHERE created_at > now() - interval '10 minutes')::int AS burst_10m
+  FROM partner_inquiries WHERE created_at > now() - interval '12 months'`;
+
+/** Inquiries still marked New (what "Mark all new as spam" would change). */
+export const NEW_INQUIRY_COUNT_SQL = `SELECT count(*)::int AS n FROM partner_inquiries WHERE status = 'new'`;
+
+/** Admin bulk action. $1 admin id. Only 'new' rows (never contacted or converted ones). */
+export const MARK_NEW_AS_SPAM_SQL = `
+  UPDATE partner_inquiries SET status = 'spam', handled_by = $1, handled_at = now(),
+         admin_note = coalesce(admin_note, 'Marked as spam in bulk by an admin')
+  WHERE status = 'new' RETURNING id::text AS id`;
+
 /** Admin inbox. $1 'open' (new + contacted) or a single status. Admin pages only (contains contact emails). */
 export const ADMIN_INQUIRIES_SQL = `
   SELECT i.id::text AS id, i.org_name, i.contact_name, i.contact_email, i.kind, i.can_offer, i.message, i.status,

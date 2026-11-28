@@ -4,6 +4,7 @@ import { raw, type Row } from "@/lib/db";
 import { adminNewInquiryEmail, adminNotifyAddress, inquiryThanksEmail, sendEmail, SITE_URL } from "@/lib/email";
 import { slugify } from "@/lib/incubator";
 import type { InquiryInput, OfferInput, PartnerInput } from "@/lib/partners";
+import { decideInquiry, type InquiryStats } from "@/lib/inquiry-guard";
 import { badgeSecret, deriveToken, hashToken, newNonce } from "@/lib/badge";
 import * as S from "@/lib/partners-sql";
 import { PORTAL_TODO_SQL } from "@/lib/partner-portal-sql";
@@ -30,6 +31,30 @@ export async function submitInquiry(d: InquiryInput): Promise<string> {
   return r.id as string;
 }
 
+export type GuardedInquiry = { outcome: "accepted" | "spam" | "limited"; id?: string };
+
+/**
+ * Public form entry point: durable per-email and burst caps, then a content spam score.
+ * Obvious junk is stored as 'spam' with NO email to anyone; everything else goes through submitInquiry (emails as before).
+ * Logs only short reason codes, never the submitted text or address.
+ */
+export async function submitInquiryGuarded(d: InquiryInput): Promise<GuardedInquiry> {
+  const stats = (await q(S.INQUIRY_STATS_SQL, [d.contact_email]))[0] as unknown as InquiryStats;
+  const g = decideInquiry(d, stats);
+  if (g.kind === "limited") {
+    console.info(`[inquiry] outcome=limited reason=${g.reason}`);
+    return { outcome: "limited" };
+  }
+  if (g.kind === "spam") {
+    const [r] = await q(S.INSERT_SPAM_INQUIRY_SQL, [d.org_name, d.contact_name, d.contact_email, d.kind, d.can_offer, d.message, `Auto-filtered (score ${g.score}): ${g.reasons.join(", ")}`]);
+    console.info(`[inquiry] outcome=spam score=${g.score} reasons=${g.reasons.join(",")}`);
+    return { outcome: "spam", id: r.id as string };
+  }
+  const id = await submitInquiry(d);
+  console.info(`[inquiry] outcome=accepted score=${g.score} reasons=${g.reasons.join(",") || "none"}`);
+  return { outcome: "accepted", id };
+}
+
 // ---------- Admin ----------
 
 /** Lazy sweeps instead of a cron: expire offers past their end date, purge old declined/spam inquiries. */
@@ -38,6 +63,8 @@ export async function sweep(): Promise<void> {
 }
 
 export const adminInquiries = (filter: string) => q(S.ADMIN_INQUIRIES_SQL, [filter]);
+export const newInquiryCount = async () => Number((await q(S.NEW_INQUIRY_COUNT_SQL))[0]?.n ?? 0);
+export const markNewInquiriesSpam = async (adminId: string) => (await q(S.MARK_NEW_AS_SPAM_SQL, [adminId])).length;
 export const setInquiryStatus = async (id: string, status: string, adminId: string, note: string | null) =>
   (await q(S.INQUIRY_STATUS_SQL, [id, status, adminId, note])).length > 0;
 export const adminPartners = (includeRemoved = false) => q(S.ADMIN_PARTNERS_SQL, [includeRemoved]);
