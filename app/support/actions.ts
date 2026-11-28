@@ -26,7 +26,11 @@ export async function inquiryAction(_prev: InquiryFormState, fd: FormData): Prom
   }
   if (isBot) {
     console.info("[inquiry] outcome=botid-blocked");
-    return { error: `We couldn't verify your browser. Please try again, or email us at ${CONTACT_EMAIL}.`, values: Object.fromEntries([...fd.entries()].filter(([k]) => typeof k === "string" && ["org_name", "contact_name", "contact_email", "kind", "message"].includes(k))) };
+    const text = (k: string) => String(fd.get(k) ?? "");
+    return {
+      error: `We couldn't verify your browser. Please try again, or email us at ${CONTACT_EMAIL}.`,
+      values: { org_name: text("org_name"), contact_name: text("contact_name"), contact_email: text("contact_email"), kind: text("kind"), message: text("message"), can_offer: fd.getAll("can_offer").map(String) },
+    };
   }
   const ip = clientIp(await headers());
   if (!hit("inquiry", ip, 3, 60 * 60_000) || !hit("inquiry-day", ip, 6, 24 * 60 * 60_000)) {
