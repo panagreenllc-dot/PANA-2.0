@@ -143,6 +143,34 @@ test("inquiries: insert, admin inbox, convert to a pending partner once, status 
   await pg.close();
 });
 
+test("inquiry guard SQL: auto-spam rows, durable counters, bulk mark (new only), no schema change", async () => {
+  const { pg, d } = await fixture();
+  const stats = async (e) => (await d.query(S.INQUIRY_STATS_SQL, [e]))[0];
+  assert.deepEqual(await stats("a@b.co"), { same_email_24h: 0, same_email_30d: 0, spam_for_email: 0, burst_10m: 0 });
+  const spamId = (await d.query(S.INSERT_SPAM_INQUIRY_SQL, ["Kunde - Lehmer", "Bot", "a@b.co", "business", ["other"], "x", "Auto-filtered (score 5): fake-company-dash"]))[0].id;
+  const row = (await d.query("SELECT status, admin_note, handled_by, handled_at IS NOT NULL AS handled FROM partner_inquiries WHERE id::text = $1", [spamId]))[0];
+  assert.deepEqual([row.status, row.handled_by, row.handled], ["spam", "auto", true]);
+  assert.equal((await d.query(S.ADMIN_INQUIRIES_SQL, ["open"])).length, 0, "auto-spam never shows in the open inbox");
+  assert.equal((await d.query(S.ADMIN_INQUIRIES_SQL, ["spam"])).length, 1);
+  const s1 = await stats("a@b.co");
+  assert.deepEqual([s1.same_email_24h, s1.same_email_30d, s1.spam_for_email, s1.burst_10m], [1, 1, 1, 1]);
+  assert.equal((await stats("other@b.co")).spam_for_email, 0);
+  await d.query("UPDATE partner_inquiries SET created_at = now() - interval '40 days'");
+  const s2 = await stats("a@b.co");
+  assert.deepEqual([s2.same_email_24h, s2.same_email_30d, s2.spam_for_email, s2.burst_10m], [0, 0, 1, 0], "windows age out; spam memory stays");
+  // Bulk: only 'new' rows change.
+  const n1 = (await d.query(S.INSERT_INQUIRY_SQL, ["Org 1", "Jo", "n1@x.co", "other", [], null]))[0].id;
+  await d.query(S.INSERT_INQUIRY_SQL, ["Org 2", "Jo", "n2@x.co", "other", [], null]);
+  const c = (await d.query(S.INSERT_INQUIRY_SQL, ["Org 3", "Jo", "n3@x.co", "other", [], null]))[0].id;
+  await d.query(S.INQUIRY_STATUS_SQL, [c, "contacted", "admin1", null]);
+  assert.equal((await d.query(S.NEW_INQUIRY_COUNT_SQL))[0].n, 2);
+  assert.equal((await d.query(S.MARK_NEW_AS_SPAM_SQL, ["admin1"])).length, 2);
+  assert.equal((await d.query(S.NEW_INQUIRY_COUNT_SQL))[0].n, 0);
+  assert.equal((await d.query("SELECT status FROM partner_inquiries WHERE id::text = $1", [c]))[0].status, "contacted", "contacted is untouched");
+  assert.equal((await d.query(S.INQUIRY_STATUS_SQL, [n1, "new", "admin1", null])).length, 1, "'not spam' moves a row back to new");
+  await pg.close();
+});
+
 test("badges: issued only for active participants, expire after the cohort's last day ET, verify shows minimal data", async () => {
   const { pg, d, app, cohort } = await fixture();
   const nonce = newNonce(), token = deriveToken(SECRET, nonce), hash = hashToken(token);

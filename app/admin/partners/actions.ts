@@ -7,7 +7,7 @@ import { audit } from "@/lib/audit";
 import { parseUuid } from "@/lib/incubator";
 import { parseOffer, parsePartner } from "@/lib/partners";
 import {
-  convertInquiry, createOffer, createPartner, getOffer, offerAction, reinstateBadge, revokeBadge, setInquiryStatus,
+  convertInquiry, createOffer, createPartner, getOffer, markNewInquiriesSpam, newInquiryCount, offerAction, reinstateBadge, revokeBadge, setInquiryStatus,
   setPartnerStatus, updateOffer, updatePartner,
 } from "@/lib/partners-repo";
 import { getPartner } from "@/lib/partners-repo";
@@ -28,6 +28,19 @@ export async function inquiryStatusAction(fd: FormData) {
   if (ok) await audit(admin.id, `inquiry_${status}`, "partner_inquiry", id);
   refresh();
   redirect(to("/admin/partners", ok ? { notice: `inquiry-${status}` } : { error: "That inquiry was already handled." }));
+}
+
+/** Bulk: every inquiry still marked New becomes Spam. Needs the confirm step and the same count the admin saw. */
+export async function markAllNewSpamAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const expected = Number(fd.get("expected"));
+  if (fd.get("confirm") !== "yes" || !Number.isInteger(expected) || expected < 1) redirect(to("/admin/partners", { error: "Please confirm first." }));
+  const now = await newInquiryCount();
+  if (now !== expected) redirect(to("/admin/partners", { error: `The list changed (${now} new now, not ${expected}). Review it and try again.` }));
+  const n = await markNewInquiriesSpam(admin.id);
+  await audit(admin.id, "inquiry_bulk_spam", "partner_inquiry", "bulk", `${n} marked as spam`);
+  refresh();
+  redirect(to("/admin/partners", { notice: "inquiry-bulk-spam", n: String(n) }));
 }
 
 export async function convertInquiryAction(fd: FormData) {
