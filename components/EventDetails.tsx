@@ -3,6 +3,9 @@ import { formatEventRange } from "@/lib/datetime";
 import { DEFAULT_REG_NOTE, mapsUrl } from "@/lib/community";
 import type { FeedPost } from "@/lib/community-repo";
 
+// A venue that isn't decided yet ("TBD", "TBA", "To be announced") is shown as plain text, not a Maps link.
+const undecided = (v: string | null) => /^\s*(tbd|tba|to be announced|location to be announced)\s*\.?\s*$/i.test(v ?? "");
+
 export default function EventDetails({ e, calendarHref, extra }: { e: FeedPost; calendarHref: string; extra?: React.ReactNode }) {
   const when = formatEventRange(e.starts_at, e.ends_at);
   return (
@@ -19,12 +22,14 @@ export default function EventDetails({ e, calendarHref, extra }: { e: FeedPost; 
         <div className="border-l border-green-400/50 pl-4">
           <dt className="text-xs uppercase tracking-wider text-gray-500">{e.is_online ? "Where" : "Venue"}</dt>
           <dd className="mt-1 font-medium">
-            {e.is_online && !e.location_name ? "Online" : e.location_name || e.address ? (
+            {e.is_online && !e.location_name ? "Online" : undecided(e.location_name ?? e.address) ? (
+              e.location_name ?? e.address
+            ) : e.location_name || e.address ? (
               <a href={mapsUrl(e.location_name, e.address)} target="_blank" rel="noopener noreferrer" className="underline decoration-white/30 underline-offset-4 hover:text-green-300">
                 {e.location_name ?? e.address}
               </a>
             ) : "To be announced"}
-            {e.address && e.location_name && <span className="mt-1 block text-sm font-normal text-gray-400">{e.address}</span>}
+            {e.address && e.location_name && !undecided(e.location_name) && <span className="mt-1 block text-sm font-normal text-gray-400">{e.address}</span>}
           </dd>
         </div>
         <div className="border-l border-green-400/50 pl-4">

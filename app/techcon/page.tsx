@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 const FALLBACK: FeedPost = {
   id: "", slug: "treasure-coast-tech-con-2027", kind: "event", program: "techcon", audience: "public", status: "published", pinned: true,
   title: "Treasure Coast Tech Con 2027", body: "", starts_at: "2027-05-30T14:30:00Z", ends_at: "2027-05-30T21:00:00Z",
-  location_name: "Havert L. Fenn Center", address: "2000 Virginia Avenue, Fort Pierce, FL 34982", is_online: false,
+  location_name: "TBD", address: null, is_online: false,
   registration_url: null, registration_note: "Registration opens soon", price_text: "To be announced", published_at: null, created_at: "", updated_at: "",
 };
 const FALLBACK_SPEAKERS = [{ name: "Professor Joseph Ali", role: "Keiser University · Guest speaker" }];

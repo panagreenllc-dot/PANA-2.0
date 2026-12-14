@@ -244,3 +244,19 @@ test("digest: only opted-in active members, batches never repeat, emails only in
   await assert.rejects(d.query(C.DIGEST_CREATE_SQL, ["admin", []]), "a digest needs at least one post");
   await pg.close();
 });
+
+test("014 sets the Tech Con venue to TBD, keeps date/time, and never overwrites an admin edit", async () => {
+  const { pg, d } = await db({ upTo: "013" });
+  const sql014 = readFileSync(new URL("./migrations/014_techcon_venue_tbd.sql", import.meta.url), "utf8");
+  const tc = async () => (await d.query("SELECT location_name, address, starts_at, ends_at, price_text FROM community_posts WHERE slug = 'treasure-coast-tech-con-2027'"))[0];
+  assert.equal((await tc()).location_name, "Havert L. Fenn Center");
+  await d.exec(sql014);
+  const after = await tc();
+  assert.deepEqual([after.location_name, after.address, after.price_text], ["TBD", null, "To be announced"]);
+  assert.equal(new Date(after.starts_at).toISOString(), "2027-05-30T14:30:00.000Z");
+  assert.equal(new Date(after.ends_at).toISOString(), "2027-05-30T21:00:00.000Z");
+  await d.query("UPDATE community_posts SET location_name = 'Some New Venue', address = '1 Main St' WHERE slug = 'treasure-coast-tech-con-2027'");
+  await d.exec(sql014);
+  assert.deepEqual([(await tc()).location_name, (await tc()).address], ["Some New Venue", "1 Main St"], "guard: admin edit kept");
+  await pg.close();
+});
