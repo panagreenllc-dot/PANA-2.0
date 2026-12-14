@@ -1,0 +1,72 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { detectPlatform, findGoApp, resolveGo, GO_APPS } from "./go-links";
+
+const UA = {
+  iphone:
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
+  ipad: "Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
+  android:
+    "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+  igAndroid:
+    "Mozilla/5.0 (Linux; Android 14; SM-S918U Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0.6723.107 Mobile Safari/537.36 Instagram 358.0.0.0.0 Android",
+  fbIphone:
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22B83 [FBAN/FBIOS;FBAV/490.0.0.0.0;FBBV/600000000;FBDV/iPhone15,2;FBMD/iPhone;FBSN/iOS;FBSV/18.1;FBSS/3;FBID/phone;FBLC/en_US;FBOP/5]",
+  desktop:
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+};
+
+test("detects platforms, including Meta in-app browsers", () => {
+  assert.equal(detectPlatform(UA.iphone), "ios");
+  assert.equal(detectPlatform(UA.ipad), "ios");
+  assert.equal(detectPlatform(UA.android), "android");
+  assert.equal(detectPlatform(UA.igAndroid), "android");
+  assert.equal(detectPlatform(UA.fbIphone), "ios");
+  assert.equal(detectPlatform(UA.desktop), "other");
+  assert.equal(detectPlatform(null), "other");
+  assert.equal(detectPlatform("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/17.5 Safari/605.1.15"), "other");
+});
+
+test("finds apps case-insensitively and rejects unknown or prototype keys", () => {
+  assert.equal(findGoApp("sports")?.name, "PANA Sports Connect");
+  assert.equal(findGoApp("StudyHall")?.name, "PANA Study Hall");
+  assert.equal(findGoApp("nope"), undefined);
+  assert.equal(findGoApp("__proto__"), undefined);
+  assert.equal(findGoApp("constructor"), undefined);
+});
+
+test("routes each platform to the right place", () => {
+  const q = new URLSearchParams();
+  for (const app of Object.values(GO_APPS)) {
+    assert.equal(resolveGo(app, UA.iphone, q).location, app.ios);
+    assert.equal(resolveGo(app, UA.ipad, q).location, app.ios);
+    assert.equal(resolveGo(app, UA.fbIphone, q).location, app.ios);
+    assert.equal(resolveGo(app, UA.android, q).location, app.android);
+    assert.equal(resolveGo(app, UA.igAndroid, q).location, app.android);
+    assert.equal(resolveGo(app, UA.desktop, q).location, app.web);
+  }
+  assert.equal(GO_APPS.sports.web, "https://panagreen.org/apps");
+  assert.equal(GO_APPS.domino.web, "https://play.panagreen.org");
+  assert.equal(GO_APPS.studyhall.web, "https://studyhall.panagreen.org");
+});
+
+test("passes query params to the web fallback and utm_* as the Play referrer", () => {
+  const q = new URLSearchParams("utm_source=facebook&utm_campaign=promo%20dec&fbclid=abc");
+  assert.equal(
+    resolveGo(GO_APPS.domino, UA.desktop, q).location,
+    "https://play.panagreen.org/?utm_source=facebook&utm_campaign=promo+dec&fbclid=abc",
+  );
+  const play = new URL(resolveGo(GO_APPS.sports, UA.android, q).location);
+  assert.equal(play.searchParams.get("id"), "org.panagreen.sportsconnect");
+  assert.equal(play.searchParams.get("referrer"), "utm_source=facebook&utm_campaign=promo+dec");
+  assert.ok(resolveGo(GO_APPS.sports, UA.android, q).location.includes("referrer=utm_source%3Dfacebook%26utm_campaign%3Dpromo%2Bdec"));
+  // Only fbclid, no utm: Play link stays clean.
+  assert.equal(resolveGo(GO_APPS.sports, UA.android, new URLSearchParams("fbclid=abc")).location, GO_APPS.sports.android);
+});
+
+test("a platform marked not live falls back to the web version", () => {
+  const app = { ...GO_APPS.studyhall, iosLive: false, androidLive: false };
+  const q = new URLSearchParams("utm_source=ig");
+  assert.equal(resolveGo(app, UA.iphone, q).location, "https://studyhall.panagreen.org/?utm_source=ig");
+  assert.equal(resolveGo(app, UA.android, q).location, "https://studyhall.panagreen.org/?utm_source=ig");
+});
