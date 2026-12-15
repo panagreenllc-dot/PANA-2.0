@@ -13,6 +13,14 @@ export const STORE_URLS = {
     appStore: "https://apps.apple.com/us/app/pana-sports-connect/id6838974184",
     play: "https://play.google.com/store/apps/details?id=org.panagreen.sportsconnect",
   },
+  morpion: {
+    appStore: "https://apps.apple.com/us/app/pana-morpion/id6844286438",
+    play: "https://play.google.com/store/apps/details?id=org.panagreen.morpion",
+  },
+  studyhall: {
+    appStore: "https://apps.apple.com/us/app/pana-study-hall/id6842316789",
+    play: "https://play.google.com/store/apps/details?id=org.panagreen.studyhall",
+  },
 } as const;
 
 export default function StoreBadges({
