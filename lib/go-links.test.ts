@@ -30,6 +30,8 @@ test("detects platforms, including Meta in-app browsers", () => {
 test("finds apps case-insensitively and rejects unknown or prototype keys", () => {
   assert.equal(findGoApp("sports")?.name, "PANA Sports Connect");
   assert.equal(findGoApp("StudyHall")?.name, "PANA Study Hall");
+  assert.equal(findGoApp("morpion")?.name, "PANA Morpion");
+  assert.equal(findGoApp("Morpion")?.name, "PANA Morpion");
   assert.equal(findGoApp("nope"), undefined);
   assert.equal(findGoApp("__proto__"), undefined);
   assert.equal(findGoApp("constructor"), undefined);
@@ -48,6 +50,26 @@ test("routes each platform to the right place", () => {
   assert.equal(GO_APPS.sports.web, "https://panagreen.org/apps");
   assert.equal(GO_APPS.domino.web, "https://play.panagreen.org");
   assert.equal(GO_APPS.studyhall.web, "https://studyhall.panagreen.org");
+});
+
+test("morpion: iOS to the App Store, Android to Google Play, everything else to the web app", () => {
+  const m = findGoApp("morpion")!;
+  const q = new URLSearchParams();
+  assert.equal(m.iosLive, true);
+  assert.equal(m.androidLive, true);
+  assert.equal(resolveGo(m, UA.iphone, q).location, "https://apps.apple.com/us/app/pana-morpion/id6844286438");
+  assert.equal(resolveGo(m, UA.ipad, q).location, "https://apps.apple.com/us/app/pana-morpion/id6844286438");
+  assert.equal(resolveGo(m, UA.android, q).location, "https://play.google.com/store/apps/details?id=org.panagreen.morpion");
+  assert.equal(resolveGo(m, UA.desktop, q).location, "https://morpion.panagreen.org");
+  const utm = new URLSearchParams("utm_source=facebook&utm_campaign=promo%20dec&fbclid=abc");
+  assert.equal(
+    resolveGo(m, UA.android, utm).location,
+    "https://play.google.com/store/apps/details?id=org.panagreen.morpion&referrer=utm_source%3Dfacebook%26utm_campaign%3Dpromo%2Bdec",
+  );
+  assert.equal(
+    resolveGo(m, UA.desktop, utm).location,
+    "https://morpion.panagreen.org/?utm_source=facebook&utm_campaign=promo+dec&fbclid=abc",
+  );
 });
 
 test("passes query params to the web fallback and utm_* as the Play referrer", () => {

@@ -47,6 +47,14 @@ export const GO_APPS: Record<string, GoApp> = {
     androidLive: true,
     web: "https://studyhall.panagreen.org",
   },
+  morpion: {
+    name: "PANA Morpion",
+    ios: "https://apps.apple.com/us/app/pana-morpion/id6844286438",
+    iosLive: true,
+    android: "https://play.google.com/store/apps/details?id=org.panagreen.morpion",
+    androidLive: true,
+    web: "https://morpion.panagreen.org",
+  },
 };
 
 /** Finds the app for a /go/<app> segment (case-insensitive). */
