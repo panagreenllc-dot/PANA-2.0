@@ -6,7 +6,7 @@ import StoreBadges, { STORE_URLS } from "@/components/StoreBadges";
 export const metadata: Metadata = {
   title: "Apps",
   description:
-    "Download PANA Algebra Play, PANA Domino Royale, and PANA Sports Connect on the App Store and Google Play.",
+    "Download PANA Algebra Play, PANA Domino Royale, PANA Sports Connect, PANA Morpion, and PANA Study Hall on the App Store and Google Play.",
 };
 
 const APPS = [
@@ -34,6 +34,22 @@ const APPS = [
     ...STORE_URLS.sports,
     note: "The App Store listing is for adults 18 and older.",
   },
+  {
+    name: "PANA Morpion",
+    pitch:
+      "The notebook-paper game: take turns drawing X and O where the lines cross, and be the first to get five in a row. Pass and play with a friend on one device, or play the computer on Easy, Medium, or Hard. Works offline, no ads, and no account.",
+    web: "https://morpion.panagreen.org",
+    ...STORE_URLS.morpion,
+    note: null,
+  },
+  {
+    name: "PANA Study Hall",
+    pitch:
+      "A free K–12 learning app with 86 lessons across 6 levels and 5 subjects, all built in so it works offline. Short lessons, practice, quizzes, and stars. No ads and no account.",
+    web: "https://studyhall.panagreen.org",
+    ...STORE_URLS.studyhall,
+    note: null,
+  },
 ];
 
 export default function AppsPage() {
@@ -47,9 +63,13 @@ export default function AppsPage() {
       </PageIntro>
 
       <section className="mx-auto max-w-6xl px-6 py-16">
-        <ul className="grid gap-6 lg:grid-cols-3">
+        {/* Flex-wrap instead of a fixed grid so a row that isn't full (5 cards = 3 + 2) stays centered. */}
+        <ul className="flex flex-wrap justify-center gap-6">
           {APPS.map((app) => (
-            <li key={app.name} className="flex flex-col rounded-2xl border border-white/10 bg-white/[0.02] p-6">
+            <li
+              key={app.name}
+              className="flex w-full flex-col rounded-2xl border border-white/10 bg-white/[0.02] p-6 md:w-[calc(50%-0.75rem)] lg:w-[calc(33.333%-1rem)]"
+            >
               <h2 className="mb-3 text-xl font-semibold">{app.name}</h2>
               <p className="mb-4 flex-1 text-sm text-gray-400">{app.pitch}</p>
               {app.note && <p className="mb-4 text-sm text-gray-500">{app.note}</p>}
