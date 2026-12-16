@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { findGoApp, resolveGo } from "@/lib/go-links";
 
-// /go/sports, /go/domino, /go/studyhall: server-side 302 to the App Store (iPhone/iPad), Google Play (Android)
+// /go/sports, /go/domino, /go/studyhall, /go/morpion: server-side 302 to the App Store (iPhone/iPad), Google Play (Android)
 // or the app's web version (everything else). Used by the Facebook/Instagram ad "Learn More" buttons.
 export const dynamic = "force-dynamic";
 
