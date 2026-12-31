@@ -46,6 +46,9 @@ export default async function EditFeedPostPage({ params, searchParams }: { param
           {post.status !== "archived" && post.status !== "draft" && act("archived", "Archive", "border-white/20 hover:bg-white/10")}
           {act(post.pinned ? "unpin" : "pin", post.pinned ? "Unpin" : "Pin", "border-white/20 hover:bg-white/10")}
           {post.status === "draft" && act("delete", "Delete draft", "border-red-500/40 text-red-300 hover:bg-red-500/10", "Delete this draft for good?")}
+          {post.kind === "event" && (
+            <Link href={"/admin/community/" + post.id + "/registrations"} className={btn + " border-green-500/40 text-green-300 hover:bg-green-500/10"}>Registrations</Link>
+          )}
         </div>
       </div>
       <FeedPostForm action={updateFeedAction} post={post} agenda={agenda} speakers={speakers} submit="Save changes" />

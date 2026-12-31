@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import EventDetails from "@/components/EventDetails";
 import { agendaOf, speakersOf, techcon, type FeedPost } from "@/lib/community-repo";
+import { techconRegistrationOpen } from "@/lib/event-registration-repo";
 
 export const metadata: Metadata = {
   title: "Treasure Coast Tech Con",
@@ -45,7 +46,7 @@ const HIGHLIGHTS = [
 ];
 
 export default async function TechConPage() {
-  const row = await techcon().catch(() => null);
+  const [row, registrationOpen] = await Promise.all([techcon().catch(() => null), techconRegistrationOpen()]);
   const EVENT = row ?? FALLBACK;
   const [dbAgenda, dbSpeakers] = row ? await Promise.all([agendaOf(row.id).catch(() => []), speakersOf(row.id).catch(() => [])]) : [[], FALLBACK_SPEAKERS];
   const AGENDA = dbAgenda.length ? dbAgenda : PLACEHOLDER_AGENDA;
@@ -65,7 +66,7 @@ export default async function TechConPage() {
             A one-day conference of talks, live demos and startup pitches connecting
             founders, engineers, students and investors.
           </p>
-          <EventDetails e={EVENT} calendarHref={`/events/${EVENT.slug}/calendar`} extra={
+          <EventDetails e={EVENT} calendarHref={`/events/${EVENT.slug}/calendar`} registerHref={registrationOpen ? "/techcon/register" : null} extra={
             <Link href="/submit" className="rounded-xl border border-white/20 px-6 py-3 text-center font-semibold transition hover:bg-white hover:text-black">
               Apply to present
             </Link>} />

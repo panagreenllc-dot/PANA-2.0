@@ -1,12 +1,14 @@
 // One event's key facts (P3-4): date and time in ET, venue with a Maps link, price, registration and "Add to calendar".
 import { formatEventRange } from "@/lib/datetime";
 import { DEFAULT_REG_NOTE, mapsUrl } from "@/lib/community";
+import Link from "next/link";
 import type { FeedPost } from "@/lib/community-repo";
 
 // A venue that isn't decided yet ("TBD", "TBA", "To be announced") is shown as plain text, not a Maps link.
 const undecided = (v: string | null) => /^\s*(tbd|tba|to be announced|location to be announced)\s*\.?\s*$/i.test(v ?? "");
 
-export default function EventDetails({ e, calendarHref, extra }: { e: FeedPost; calendarHref: string; extra?: React.ReactNode }) {
+// registerHref: when built-in registration is open, the button becomes "Register free" and links to the on-site form.
+export default function EventDetails({ e, calendarHref, extra, registerHref }: { e: FeedPost; calendarHref: string; extra?: React.ReactNode; registerHref?: string | null }) {
   const when = formatEventRange(e.starts_at, e.ends_at);
   return (
     <>
@@ -38,7 +40,11 @@ export default function EventDetails({ e, calendarHref, extra }: { e: FeedPost; 
         </div>
       </dl>
       <div className="flex flex-col gap-3 sm:flex-row">
-        {e.registration_url ? (
+        {registerHref ? (
+          <Link href={registerHref} className="rounded-xl bg-green-500 px-6 py-3 text-center font-semibold text-black transition hover:bg-green-400">
+            Register free
+          </Link>
+        ) : e.registration_url ? (
           <a href={e.registration_url} target="_blank" rel="noopener noreferrer" className="rounded-xl bg-green-500 px-6 py-3 text-center font-semibold text-black transition hover:bg-green-400">
             Register
           </a>

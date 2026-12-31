@@ -31,17 +31,20 @@ test("013 applies on top of 001-012: domino_* and existing tables unchanged exce
   const shape = async () => JSON.stringify(await d.query(
     `SELECT table_name, column_name, data_type, is_nullable, column_default FROM information_schema.columns
      WHERE table_schema = 'public' AND table_name NOT IN ('community_posts', 'event_agenda_items', 'event_speakers', 'member_posts',
-       'member_post_replies', 'community_digests', 'community_digest_recipients', 'schema_migrations')
+       'member_post_replies', 'community_digests', 'community_digest_recipients', 'schema_migrations',
+       'event_registration_settings', 'event_registrations', 'event_registration_minors')
        AND NOT (table_name = 'incubator_cohorts' AND column_name = 'capacity')
      ORDER BY table_name, column_name`));
   const cons = async () => JSON.stringify(await d.query(
     `SELECT conrelid::regclass::text AS t, conname, pg_get_constraintdef(oid) AS def FROM pg_constraint
      WHERE connamespace = 'public'::regnamespace AND conrelid::regclass::text NOT IN ('community_posts', 'event_agenda_items', 'event_speakers',
-       'member_posts', 'member_post_replies', 'community_digests', 'community_digest_recipients')
+       'member_posts', 'member_post_replies', 'community_digests', 'community_digest_recipients',
+       'event_registration_settings', 'event_registrations', 'event_registration_minors')
        AND conname NOT IN ('reports_target_type_check') AND conname NOT LIKE 'incubator_cohorts_capacity%' ORDER BY 1, 2`));
   const idx = async () => JSON.stringify(await d.query(
     `SELECT tablename, indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename NOT IN ('community_posts', 'event_agenda_items',
-       'event_speakers', 'member_posts', 'member_post_replies', 'community_digests', 'community_digest_recipients') ORDER BY 1, 2`));
+       'event_speakers', 'member_posts', 'member_post_replies', 'community_digests', 'community_digest_recipients',
+       'event_registration_settings', 'event_registrations', 'event_registration_minors') ORDER BY 1, 2`));
   await d.query("INSERT INTO members (user_id, email, display_name, status) VALUES ('a', 'a@example.com', 'A', 'active'), ('b', 'b@example.com', 'B', 'active')");
   for (const t of ["profile", "idea", "request", "mentor_profile", "investor_interest"]) await d.query("INSERT INTO reports (reporter_user_id, target_type, target_id, reason) VALUES ('a', $1, 'b', 'spam')", [t]);
   // The production Cohort 1 row as it was before 013.

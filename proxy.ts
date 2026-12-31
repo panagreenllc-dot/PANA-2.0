@@ -5,6 +5,8 @@ import { isDotPath } from "@/lib/paths";
 const isAdminRoute = createRouteMatcher(["/admin(.*)"]);
 const isMemberArea = createRouteMatcher(["/members(.*)", "/me(.*)", "/welcome(.*)", "/incubator/apply(.*)", "/partner", "/partner/(.*)", "/offers/(.*)", "/mentors(.*)", "/community/board(.*)"]);
 const isBadgeCheck = createRouteMatcher(["/verify(.*)"]);
+// Private cancel links carry a token in the URL: never index, cache or leak it as a referrer.
+const isCancelLink = createRouteMatcher(["/techcon/register/cancel(.*)"]);
 
 const notFound = () => new NextResponse("Not Found", {
   status: 404,
@@ -21,6 +23,13 @@ export default clerkMiddleware(async (auth, req) => {
   if (isDotPath(req.nextUrl.pathname)) return notFound();
   if (isBadgeCheck(req)) {
     // Badge check pages carry a token in the URL: never index, cache or leak it as a referrer.
+    const res = NextResponse.next();
+    res.headers.set("X-Robots-Tag", "noindex, nofollow");
+    res.headers.set("Cache-Control", "private, no-store");
+    res.headers.set("Referrer-Policy", "no-referrer");
+    return res;
+  }
+  if (isCancelLink(req)) {
     const res = NextResponse.next();
     res.headers.set("X-Robots-Tag", "noindex, nofollow");
     res.headers.set("Cache-Control", "private, no-store");
