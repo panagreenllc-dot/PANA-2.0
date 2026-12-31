@@ -39,7 +39,8 @@ test("finds apps case-insensitively and rejects unknown or prototype keys", () =
 
 test("routes each platform to the right place", () => {
   const q = new URLSearchParams();
-  for (const app of Object.values(GO_APPS)) {
+  // The web-only Tech Con link has no store listings and is tested separately below.
+  for (const app of Object.values(GO_APPS).filter((a) => a !== GO_APPS.techcon)) {
     assert.equal(resolveGo(app, UA.iphone, q).location, app.ios);
     assert.equal(resolveGo(app, UA.ipad, q).location, app.ios);
     assert.equal(resolveGo(app, UA.fbIphone, q).location, app.ios);
@@ -91,4 +92,31 @@ test("a platform marked not live falls back to the web version", () => {
   const q = new URLSearchParams("utm_source=ig");
   assert.equal(resolveGo(app, UA.iphone, q).location, "https://studyhall.panagreen.org/?utm_source=ig");
   assert.equal(resolveGo(app, UA.android, q).location, "https://studyhall.panagreen.org/?utm_source=ig");
+});
+
+
+test("techcon: every platform goes to the Tech Con page with no default params", () => {
+  const t = findGoApp("techcon")!;
+  assert.ok(t);
+  assert.equal(findGoApp("TechCon"), t);
+  for (const ua of [...Object.values(UA), null]) {
+    const result = resolveGo(t, ua, new URLSearchParams());
+    assert.equal(result.location, "https://panagreen.org/techcon");
+    assert.equal(result.target, "web");
+  }
+});
+
+test("techcon: every platform preserves UTM and other query params", () => {
+  const t = findGoApp("techcon")!;
+  const query =
+    "utm_source=tiktok&utm_medium=social&utm_campaign=techcon2027&utm_content=video1&utm_term=coding+events&fbclid=abc&ref=one&ref=two";
+  for (const ua of [...Object.values(UA), null]) {
+    const result = resolveGo(t, ua, new URLSearchParams(query));
+    assert.equal(result.location, "https://panagreen.org/techcon?" + query);
+    assert.equal(result.target, "web");
+    assert.equal(
+      resolveGo(t, ua, new URLSearchParams("fbclid=abc")).location,
+      "https://panagreen.org/techcon?fbclid=abc",
+    );
+  }
 });
