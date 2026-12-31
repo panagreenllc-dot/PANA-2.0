@@ -55,6 +55,14 @@ export const GO_APPS: Record<string, GoApp> = {
     androidLive: true,
     web: "https://morpion.panagreen.org",
   },
+  techcon: {
+    name: "Treasure Coast Tech Con",
+    ios: null,
+    iosLive: false,
+    android: null,
+    androidLive: false,
+    web: "https://panagreen.org/techcon",
+  },
 };
 
 /** Finds the app for a /go/<app> segment (case-insensitive). */
