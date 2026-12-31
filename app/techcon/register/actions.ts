@@ -6,7 +6,7 @@ import { getViewer } from "@/lib/members";
 import { clientIp, hit } from "@/lib/rate-limit";
 import { CONTACT_EMAIL } from "@/lib/site";
 import {
-  REGISTER_PATH, isLikelyRegBot, parseRegistration, readValues, REG_IP_LIMITS, type RegistrationFormState,
+  isLikelyRegBot, parseRegistration, readValues, REG_IP_LIMITS, type RegistrationFormState,
 } from "@/lib/event-registration";
 import { createRegistration, registrationSettings, sendConfirmation, techconEvent } from "@/lib/event-registration-repo";
 
@@ -58,4 +58,3 @@ export async function registerAction(_prev: RegistrationFormState, fd: FormData)
   }
 }
 
-export { REGISTER_PATH };

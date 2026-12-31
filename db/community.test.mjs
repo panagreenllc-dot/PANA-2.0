@@ -70,7 +70,7 @@ test("013 applies on top of 001-012: domino_* and existing tables unchanged exce
   assert.equal(tc.slug, "treasure-coast-tech-con-2027");
   assert.equal(new Date(tc.starts_at).toISOString(), "2027-05-30T14:30:00.000Z");
   assert.equal(new Date(tc.ends_at).toISOString(), "2027-05-30T21:00:00.000Z");
-  assert.deepEqual([tc.price_text, tc.registration_url, tc.registration_note], ["To be announced", null, "Registration opens soon"]);
+  assert.deepEqual([tc.price_text, tc.registration_url, tc.registration_note], ["Free", null, "Registration opens soon"]);
   assert.deepEqual(await d.query(C.SPEAKERS_SQL, [tc.id]), [{ name: "Professor Joseph Ali", role: "Keiser University · Guest speaker" }]);
   await d.query("INSERT INTO reports (reporter_user_id, target_type, target_id, reason) VALUES ('a', 'member_post', 'x', 'spam')");
   await assert.rejects(d.query("INSERT INTO reports (reporter_user_id, target_type, target_id, reason) VALUES ('b', 'bogus', 'x', 'spam')"));
