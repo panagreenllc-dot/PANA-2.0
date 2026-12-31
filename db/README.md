@@ -55,7 +55,10 @@ The runner creates and maintains `schema_migrations(version, name, checksum, app
 | 011 | 011_needs_help_requests.sql (Phase 3 P3-2b, PR #11) | 2026-11-22 3:47 PM EST | runner `runMigrations` over Neon WebSocket (port 5432 blocked from the box), owner approved in writing 2026-11-22 ("merge it") | Backup first: `pana-prod-pre-011-20261122-204650.json` (logical JSON dump, LSN 0/DE70B48, taken 3:46 PM EST). Dry run showed only 011 pending. Existing tables, columns, indexes, constraints and data (incl. `domino_*`) verified identical afterwards. Additive: `project_needs`, `help_offers`, `offer_requests`, `partner_contacts`, plus nullable `partners.pending_changes`. Rollback: `DROP TABLE help_offers, project_needs, offer_requests, partner_contacts; ALTER TABLE partners DROP COLUMN pending_changes;` |
 | 012 | 012_mentors_investors.sql (Phase 3 P3-3, PR #12) | 2026-11-22 6:28 PM EST | runner `runMigrations` over Neon WebSocket (port 5432 blocked from the box), owner approved in writing 2026-11-22 ("Merge it") | Backup first: `pana-prod-pre-012-20261122-232751.json` (logical JSON dump, LSN 0/DEDB078, taken 6:27 PM EST). Dry run showed only 012 pending. Existing tables, columns, indexes, constraints and data (incl. `domino_*`) verified identical afterwards, except the intended changes: new `projects.investor_interest_open` (NOT NULL DEFAULT false) and a wider `reports_target_type_check`. Additive: `mentor_profiles`, `investor_profiles`, `mentorship_requests`, `investor_interests`. Rollback: `DROP TABLE investor_interests, mentorship_requests, investor_profiles, mentor_profiles; ALTER TABLE projects DROP COLUMN investor_interest_open;` and restore the old reports check (`profile`, `idea`, `request`). |
 | 013 | 013_community_posts.sql (Phase 3 P3-4, PR #13) | 2026-11-23 9:58 AM EST | owner approved in writing 2026-11-23 ("merge it") | Backup first: `pana-prod-pre-013-20261123-145748.json` (logical JSON dump, LSN 0/E20AEB8, taken 9:57 AM EST). Dry run showed only 013 pending. Existing tables, columns and data (incl. `domino_*`) verified afterwards, except the intended changes (see below). Additive: `community_posts`, `event_agenda_items`, `event_speakers`, `member_posts`, `member_post_replies`, `community_digests`, `community_digest_recipients`, plus a wider `reports_target_type_check`. |
-| 014 | 014_techcon_venue_tbd.sql (Tech Con venue to TBD) | **not yet** (needs John's OK) | — | Data only: sets community_posts.location_name to TBD and clears address for treasure-coast-tech-con-2027, guarded on the old venue Havert L. Fenn Center. Applied automatically on Preview (Neon preview branch). Production builds never migrate. |
+| 014 | 014_techcon_venue_tbd.sql (Tech Con venue to TBD, PR #18) | 2026-12-14 6:33 PM EST | runner `runMigrations` over Neon WebSocket (port 5432 blocked from the box), owner approved in writing 2026-12-14 ("merge it") | Backup first: `pana-prod-pre-014-20261214-233302.json` (logical JSON dump, LSN 0/15BDFF10, taken 6:33 PM EST). Dry run showed only 014 pending. Data only: the Tech Con row `treasure-coast-tech-con-2027` changed `location_name` from `Havert L. Fenn Center` to `TBD` and `address` from `2000 Virginia Avenue, Fort Pierce, FL 34982` to NULL (1 row). Date and time unchanged (May 30, 2027, 10:30 AM to 5:00 PM ET). Schema unchanged; every other table and row, including `domino_*`, verified identical afterwards (only `schema_migrations` gained the 014 row). Rollback: restore the two old values on that row (saved in the backup). Log row corrected on 2026-12-31 (it previously said "not yet"; confirmed from production `schema_migrations`, where 014 is recorded at 2026-12-14 23:33:09 UTC). |
+| 015 | 015_techcon_registration.sql (Tech Con built-in registration, PR #23) | 2026-12-31 2:40 AM EST | runner `runMigrations` over Neon WebSocket (port 5432 blocked from the box), owner approved in writing 2026-12-31 ("MERGE IT") | Backup first: `pana-prod-pre-015-20261231-074026.json` (logical JSON dump, LSN 0/1BE05EB0, taken 2:40 AM EST). Dry run showed only 015 pending (013 and 014 already applied). Adds `event_registration_settings` (1 row: Tech Con registration open, no capacity cap), `event_registrations` (0 rows) and `event_registration_minors` (0 rows). Tech Con `price_text` "To be announced" → "Free" (1 row). Every other table and row, including `domino_*`, verified identical to the backup afterwards (only `schema_migrations` gained the 015 row). Rollback: DROP TABLE event_registration_minors, event_registrations, event_registration_settings; restore the Tech Con price from the backup. |
+
+> **014 log discrepancy (resolved 2026-12-31):** the 014 row above used to say "not yet" applied. Production `schema_migrations` shows 014 applied on 2026-12-14 at 6:33 PM EST, matching the unmerged branch `docs/db-log-014` (commit 8286cdc). The row now records that.
 
 ## Preview seed (`db/seed-preview.mjs`)
 `npm run build` also runs `node db/seed-preview.mjs`, with the same guard as the runner: it only acts on a Vercel Preview
@@ -124,3 +127,27 @@ Mentor/investor roles live in `mentor_profiles` / `investor_profiles` (SQL in `l
 Rollback: `DROP TABLE community_digest_recipients, community_digests, member_post_replies, member_posts, event_speakers,
 event_agenda_items, community_posts;` restore the 012 reports check; put the cohort values back and `SET NOT NULL DEFAULT 10`
 on `incubator_cohorts.capacity` (after filling NULLs). Existing tables, including `domino_*`, are untouched (PGlite test).
+
+## Tech Con registration (`lib/event-registration*.ts`, `app/techcon/register`)
+
+**015 (`015_techcon_registration.sql`) is on production** (applied 2026-12-31 2:40 AM EST, before PR #23 was merged; see the log above).
+Production builds never migrate.
+
+- `event_registration_settings`: one row per event with `is_open` (admin open/closed toggle) and an optional `capacity`
+  (NULL = no cap, the current choice). Capacity counts attendees: adult registrations plus the minors they bring.
+- `event_registrations`: adult registrants, guests or signed-in members (`user_id`, NULL for guests; cascades when the
+  member is deleted). Partial unique indexes allow one active registration per normalized email, and per member, per event.
+  Only the SHA-256 hash of the private cancel token is stored. `email_status` records confirmation delivery
+  (`queued` / `sent` / `failed` / `skipped`); queued or failed confirmations can be re-sent from Admin → Community → event → Registrations.
+- `event_registration_minors`: minors attending with the adult registrant. First name and age range
+  (`under_13`, `13_15`, `16_17`) only; there are no columns for a minor's email or other contact details.
+- Admin list never selects emails. The default CSV has no emails; the contact CSV (`?contact=1`) includes emails, is
+  admin-only and audited.
+
+**Data changes inside 015 (applied when 015 runs; guarded):**
+- Tech Con `price_text` "To be announced" → "Free" (only if it is still NULL or a to-be-announced value).
+- Tech Con built-in registration switched ON (`is_open` true, `capacity` NULL). Applying 015 to production opened
+  registration as soon as the new code went live.
+
+Rollback: DROP the three new tables (minors, registrations, settings) and set the Tech Con
+`price_text` back to "To be announced" if wanted. `domino_*` and all existing tables are untouched (PGlite test).

@@ -26,7 +26,8 @@ export function maskEmail(addr: string): string {
   return d ? `${u.slice(0, 2)}***@${d}` : "***";
 }
 
-export type EmailMessage = { to: string[]; subject: string; text: string; html?: string; replyTo?: string[] };
+export type EmailAttachment = { filename: string; content: string; contentType?: string };
+export type EmailMessage = { to: string[]; subject: string; text: string; html?: string; replyTo?: string[]; /** Optional attachments; `content` is base64. */ attachments?: EmailAttachment[] };
 export type SendResult = { ok: true; id: string } | { ok: false; error: string; skipped?: boolean };
 
 export function escapeHtml(s: string): string {
@@ -63,6 +64,7 @@ export async function sendEmail(msg: EmailMessage, opts: { fetchImpl?: typeof fe
         text: msg.text,
         html: msg.html ?? textToHtml(msg.text),
         ...(msg.replyTo?.length ? { reply_to: msg.replyTo } : {}),
+        ...(msg.attachments?.length ? { attachments: msg.attachments.map((a) => ({ filename: a.filename, content: a.content, ...(a.contentType ? { content_type: a.contentType } : {}) })) } : {}),
       }),
     });
     const body = (await res.json().catch(() => ({}))) as { id?: string; message?: string; name?: string };
@@ -317,5 +319,49 @@ export function communityDigestEmail(p: { to: string; items: DigestItem[] }): Em
     to: [p.to],
     subject: "PANA community: announcements and upcoming events",
     text: `Hi,\n\nHere's what's new in the PANA community:\n\n${lines}\n\nSee everything: ${SITE_URL}/community\n\nYou're getting this because you turned on the community digest (about twice a month at most). Turn it off any time: ${SITE_URL}/me#email${FOOTER}`,
+  };
+}
+
+// ---- Tech Con registration (sent only to the registrant; guests have no /me page, so no member footer) ----
+
+export function techconConfirmationEmail(p: {
+  to: string; name: string; eventTitle: string; whenText: string; venueText: string; priceText: string;
+  minors: number; cancelUrl: string; calendarUrl: string; ics: string;
+}): EmailMessage {
+  const party = p.minors > 0 ? `
+Your registration includes ${p.minors} minor${p.minors === 1 ? "" : "s"} attending with you.` : "";
+  return {
+    to: [p.to],
+    subject: `You're registered for ${p.eventTitle}`,
+    text: `Hi ${p.name},
+
+You're registered for ${p.eventTitle}.
+
+When: ${p.whenText}
+Where: ${p.venueText}
+Price: ${p.priceText}${party}
+
+A calendar invite is attached. You can also add it here: ${p.calendarUrl}
+
+We'll email you event updates, such as the venue once it's confirmed.
+
+Can't make it? Cancel your registration: ${p.cancelUrl}
+
+If you didn't register, you can ignore this email or use the cancel link above.
+
+PANA 2.0 · Where Community Meets Innovation`,
+    attachments: [{ filename: "treasure-coast-tech-con-2027.ics", content: Buffer.from(p.ics, "utf8").toString("base64"), contentType: "text/calendar; method=PUBLISH" }],
+  };
+}
+
+export function techconCancelledEmail(p: { to: string; name: string; eventTitle: string }): EmailMessage {
+  return {
+    to: [p.to],
+    subject: `Your registration for ${p.eventTitle} is cancelled`,
+    text: `Hi ${p.name},
+
+Your registration for ${p.eventTitle} has been cancelled. You're welcome to register again any time before the event: ${SITE_URL}/techcon
+
+PANA 2.0 · Where Community Meets Innovation`,
   };
 }
